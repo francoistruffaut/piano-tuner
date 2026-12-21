@@ -6,37 +6,64 @@
 <meta name="theme-color" content="#111418">
 <title>Piano Tuner</title>
 <style>
-  :root { --bg:#111418; --card:#1b2027; --text:#e8ecf1; --dim:#8a94a3; --ok:#3ddc84; --warn:#ffb020; --bad:#ff5c5c; }
+  :root { --bg:#111418; --card:#1b2027; --text:#e8ecf1; --dim:#8a94a3; --ok:#3ddc84; --warn:#ffb020; --bad:#ff5c5c; --line:#2a313b; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-         min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:20px 16px; }
+         min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:20px 16px 40px; }
   h1 { font-size:1.1rem; font-weight:600; color:var(--dim); margin:0 0 16px; letter-spacing:.04em; }
-  .card { background:var(--card); border-radius:20px; padding:24px 20px; width:100%; max-width:420px; text-align:center; }
-  #note { font-size:6rem; font-weight:700; line-height:1; min-height:1em; }
+  h2 { font-size:.95rem; font-weight:600; color:var(--dim); margin:0 0 10px; letter-spacing:.03em; }
+  .card { background:var(--card); border-radius:20px; padding:22px 20px; width:100%; max-width:420px; text-align:center; margin-bottom:16px; }
+  button { font:inherit; border:0; cursor:pointer; color:var(--text); background:var(--line); border-radius:12px; padding:10px 14px; }
+  button:active { opacity:.7; }
+  .primary { width:100%; margin-top:16px; padding:14px 22px; border-radius:14px; background:var(--ok); color:#04210f; font-weight:700; font-size:1.05rem; }
+  .primary.stop { background:var(--line); color:var(--text); }
+  .seg { display:flex; background:#0f1317; border-radius:12px; padding:4px; margin-bottom:14px; }
+  .seg button { flex:1; background:transparent; border-radius:9px; color:var(--dim); }
+  .seg button.on { background:var(--line); color:var(--text); font-weight:600; }
+  #targetRow { display:none; align-items:center; justify-content:center; gap:8px; margin-bottom:10px; }
+  #targetRow.show { display:flex; }
+  #targetRow button { min-width:46px; font-size:1.1rem; }
+  #targetName { min-width:90px; font-size:1.2rem; font-weight:600; }
+  #note { font-size:5.6rem; font-weight:700; line-height:1; min-height:1em; }
   #note small { font-size:2rem; font-weight:500; color:var(--dim); }
   #freq { color:var(--dim); margin-top:6px; min-height:1.4em; }
-  #cents { font-size:1.6rem; margin:14px 0 6px; font-variant-numeric:tabular-nums; min-height:1.3em; }
+  #cents { font-size:1.6rem; margin:12px 0 6px; font-variant-numeric:tabular-nums; min-height:1.3em; }
   .meter { position:relative; height:46px; margin:10px 0 6px; }
-  .meter .track { position:absolute; left:0; right:0; top:20px; height:6px; border-radius:3px; background:#2a313b; }
+  .meter .track { position:absolute; left:0; right:0; top:20px; height:6px; border-radius:3px; background:var(--line); }
   .meter .center { position:absolute; left:50%; top:6px; width:2px; height:34px; background:var(--ok); transform:translateX(-1px); }
   .meter .tick { position:absolute; top:14px; width:1px; height:18px; background:#3a4350; }
   #needle { position:absolute; top:8px; width:6px; height:30px; border-radius:3px; background:var(--dim);
             left:50%; transform:translateX(-3px); transition:left .08s linear, background .1s; }
   .labels { display:flex; justify-content:space-between; color:var(--dim); font-size:.75rem; }
   #hint { margin-top:10px; color:var(--dim); min-height:1.3em; }
-  button { font:inherit; border:0; border-radius:14px; padding:14px 22px; cursor:pointer; width:100%; margin-top:18px;
-           background:var(--ok); color:#04210f; font-weight:700; font-size:1.05rem; }
-  button.stop { background:#2a313b; color:var(--text); }
-  .row { display:flex; align-items:center; justify-content:space-between; margin-top:20px; color:var(--dim); }
-  .row input { width:90px; background:#0f1317; color:var(--text); border:1px solid #2a313b; border-radius:10px;
+  .row { display:flex; align-items:center; justify-content:space-between; margin-top:18px; color:var(--dim); }
+  .row input { width:90px; background:#0f1317; color:var(--text); border:1px solid var(--line); border-radius:10px;
                padding:8px 10px; font:inherit; text-align:center; }
   #err { color:var(--bad); margin-top:12px; min-height:1.2em; font-size:.9rem; }
-  footer { margin-top:18px; color:var(--dim); font-size:.8rem; max-width:420px; text-align:center; line-height:1.4; }
+  #inh { font-variant-numeric:tabular-nums; min-height:2.6em; line-height:1.4; }
+  #inh b { color:var(--text); }
+  canvas { width:100%; height:200px; display:block; }
+  .small { color:var(--dim); font-size:.8rem; line-height:1.4; margin-top:8px; }
+  .link { background:transparent; color:var(--dim); text-decoration:underline; padding:6px; margin-top:6px; font-size:.85rem; }
+  footer { color:var(--dim); font-size:.8rem; max-width:420px; text-align:center; line-height:1.4; }
 </style>
 </head>
 <body>
   <h1>PIANO TUNER</h1>
+
   <div class="card">
+    <div class="seg">
+      <button id="mAuto" class="on">Auto</button>
+      <button id="mTarget">Target note</button>
+    </div>
+    <div id="targetRow">
+      <button id="octDown" title="Octave down">«</button>
+      <button id="semiDown" title="Semitone down (←)">‹</button>
+      <div id="targetName">A4</div>
+      <button id="semiUp" title="Semitone up (→)">›</button>
+      <button id="octUp" title="Octave up">»</button>
+    </div>
+
     <div id="note">–</div>
     <div id="freq">Tap Start, then play one note</div>
     <div id="cents"></div>
@@ -51,38 +78,77 @@
     </div>
     <div class="labels"><span>-50¢ flat</span><span>in tune</span><span>sharp +50¢</span></div>
     <div id="hint"></div>
-    <button id="toggle">Start</button>
+    <button id="toggle" class="primary">Start</button>
     <div class="row">
       <label for="a4">A4 reference (Hz)</label>
       <input id="a4" type="number" value="440" min="400" max="480" step="0.1" inputmode="decimal">
     </div>
     <div id="err"></div>
   </div>
-  <footer>Play one string at a time and let it ring. Mute the neighboring strings (felt strip or mutes) for the best reading.</footer>
+
+  <div class="card">
+    <h2>INHARMONICITY (live)</h2>
+    <div id="inh">Play a sustained note to measure it.</div>
+    <div class="small">Piano strings are stiff, so their overtones run sharp. The B value says how much. The app measures it from the overtones of each note you play.</div>
+  </div>
+
+  <div class="card">
+    <h2>YOUR PIANO'S MEASUREMENTS</h2>
+    <canvas id="chart"></canvas>
+    <div id="saved" class="small">No notes measured yet.</div>
+    <div class="small">Play notes across the keyboard (every few keys is enough) to fill this in. It stays saved in this browser.</div>
+    <button id="clear" class="link">Clear measurements</button>
+  </div>
+
+  <footer>Play one string at a time and let it ring. Mute neighboring strings (felt strip or mutes) for the best reading.</footer>
 
 <script>
 (() => {
   const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
   const $ = id => document.getElementById(id);
   const noteEl = $('note'), freqEl = $('freq'), centsEl = $('cents'), needle = $('needle'),
-        hintEl = $('hint'), btn = $('toggle'), errEl = $('err'), a4El = $('a4');
+        hintEl = $('hint'), btn = $('toggle'), errEl = $('err'), a4El = $('a4'),
+        inhEl = $('inh'), savedEl = $('saved'), canvas = $('chart');
 
-  let ctx, analyser, stream, buf, running = false, timer = null;
-  const recent = [];           // recent frequency readings for smoothing
+  let ctx, analyser, stream, tbuf, spec, running = false, timer = null;
+  let mode = 'auto';
+  let targetMidi = 69;
+  const recent = [];
   let lastGoodTime = 0;
+
+  const FFT = 32768;
+  const YIN_N = 8192;
+
+  // ---------- persistent measurements ----------
+  const KEY = 'pianoTuner.inharmonicity.v1';
+  let saved = {};                 // midi -> { B, f0, count }
+  const acc = {};                 // midi -> recent B estimates (in memory)
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} }
+
+  // ---------- helpers ----------
+  const median = arr => { const s = [...arr].sort((a, b) => a - b); return s[s.length >> 1]; };
+  const noteName = m => NAMES[((m % 12) + 12) % 12] + '<small>' + (Math.floor(m / 12) - 1) + '</small>';
+  const noteText = m => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+  const a4 = () => parseFloat(a4El.value) || 440;
+  const midiToFreq = m => a4() * Math.pow(2, (m - 69) / 12);
+  function describe(freq) {
+    const midiF = 69 + 12 * Math.log2(freq / a4());
+    const midi = Math.round(midiF);
+    return { midi, cents: (midiF - midi) * 100 };
+  }
 
   // ---------- YIN pitch detection ----------
   function yin(x, sr) {
     const W = x.length >> 1;
-    const tauMax = Math.min(W - 1, Math.floor(sr / 24));   // lowest ~24 Hz (below A0)
-    const tauMin = Math.max(2, Math.floor(sr / 4500));     // highest ~4500 Hz
+    const tauMax = Math.min(W - 1, Math.floor(sr / 24));
+    const tauMin = Math.max(2, Math.floor(sr / 4500));
     const d = new Float32Array(tauMax + 1);
     for (let tau = 1; tau <= tauMax; tau++) {
       let s = 0;
       for (let i = 0; i < W; i++) { const v = x[i] - x[i + tau]; s += v * v; }
       d[tau] = s;
     }
-    // cumulative mean normalized difference
     const cm = new Float32Array(tauMax + 1);
     cm[0] = 1;
     let run = 0;
@@ -99,61 +165,199 @@
       }
     }
     if (tau < 0) return null;
-    // parabolic interpolation for sub-sample accuracy
     const a = cm[tau - 1], b = cm[tau], c = cm[tau + 1];
     const denom = a - 2 * b + c;
     const shift = denom ? 0.5 * (a - c) / denom : 0;
     return { freq: sr / (tau + shift), clarity: 1 - cm[tau] };
   }
 
-  // ---------- helpers ----------
-  const median = arr => { const s = [...arr].sort((a, b) => a - b); return s[s.length >> 1]; };
-
-  function describe(freq, a4) {
-    const midiF = 69 + 12 * Math.log2(freq / a4);
-    const midi = Math.round(midiF);
-    const cents = (midiF - midi) * 100;
-    return { name: NAMES[((midi % 12) + 12) % 12], octave: Math.floor(midi / 12) - 1, cents, midi };
+  // ---------- inharmonicity measurement ----------
+  // Model: f_n = n * f0 * sqrt(1 + B n^2)
+  // Rearranged: (f_n / n)^2 = f0^2 + (f0^2 * B) * n^2  -> straight line in n^2.
+  function fitB(parts) {
+    const k = parts.length;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (const p of parts) {
+      const x = p.n * p.n, y = (p.f / p.n) * (p.f / p.n);
+      sx += x; sy += y; sxx += x * x; sxy += x * y;
+    }
+    const den = k * sxx - sx * sx;
+    if (!den) return null;
+    const slope = (k * sxy - sx * sy) / den;
+    const icpt = (sy - slope * sx) / k;
+    if (icpt <= 0) return null;
+    return { B: slope / icpt, f0: Math.sqrt(icpt) };
   }
 
+  function noiseFloor(binHz) {
+    const top = Math.min(spec.length - 1, Math.floor(5000 / binHz));
+    const arr = Array.prototype.slice.call(spec, 2, top);
+    arr.sort((a, b) => a - b);
+    return arr[arr.length >> 1];
+  }
+
+  function peakNear(fc, tol, binHz, floor) {
+    const lo = Math.max(2, Math.floor(fc * (1 - tol) / binHz));
+    const hi = Math.min(spec.length - 2, Math.ceil(fc * (1 + tol) / binHz));
+    if (hi - lo < 3) return null;
+    let k = lo;
+    for (let i = lo; i <= hi; i++) if (spec[i] > spec[k]) k = i;
+    if (k <= lo || k >= hi) return null;                    // must be an interior peak
+    if (spec[k] < floor + 12) return null;                  // must stand out from noise
+    const a = spec[k - 1], b = spec[k], c = spec[k + 1];
+    const denom = a - 2 * b + c;
+    const delta = denom ? 0.5 * (a - c) / denom : 0;
+    return (k + delta) * binHz;
+  }
+
+  function measure(f0, sr) {
+    analyser.getFloatFrequencyData(spec);
+    const binHz = sr / FFT;
+    const floor = noiseFloor(binHz);
+    const parts = [];
+    let Bcur = 0;
+    for (let n = 1; n <= 24; n++) {
+      const pred = n * f0 * Math.sqrt(1 + Bcur * n * n);
+      if (pred > 8000) break;
+      const f = peakNear(pred, n === 1 ? 0.03 : 0.015, binHz, floor);
+      if (f) {
+        parts.push({ n, f });
+        if (parts.length >= 3) {
+          const fit = fitB(parts);
+          if (fit && fit.B > 0 && fit.B < 0.05) Bcur = fit.B;
+        }
+      }
+    }
+    if (parts.length < 4) return { parts: parts.length, ok: false };
+    const fit = fitB(parts);
+    if (!fit || fit.B < 2e-6 || fit.B > 0.05) return { parts: parts.length, ok: false };
+    return { parts: parts.length, ok: true, B: fit.B, f0: fit.f0 };
+  }
+
+  function record(midi, m) {
+    const list = acc[midi] || (acc[midi] = []);
+    list.push(m.B);
+    if (list.length > 25) list.shift();
+    if (list.length >= 6 && list.length % 3 === 0) {
+      saved[midi] = { B: median(list), f0: m.f0, count: list.length };
+      persist();
+      drawChart();
+    }
+  }
+
+  function showInh(res, midi) {
+    if (!res) { inhEl.textContent = 'Play a sustained note to measure it.'; return; }
+    if (!res.ok) {
+      inhEl.innerHTML = 'Partials found: <b>' + res.parts + '</b> · need 4+. Let the note ring, or try a note in the middle of the keyboard.';
+      return;
+    }
+    const list = acc[midi] || [];
+    const stable = list.length ? median(list) : res.B;
+    inhEl.innerHTML = noteText(midi) + ' · partials: <b>' + res.parts + '</b><br>B = <b>' + stable.toExponential(2) +
+      '</b> · true fundamental <b>' + res.f0.toFixed(2) + ' Hz</b><br><span style="color:var(--dim)">readings: ' + list.length + (list.length >= 6 ? ' · saved' : '') + '</span>';
+  }
+
+  // ---------- chart ----------
+  function drawChart() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const g = canvas.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const L = 40, R = 8, T = 8, Bm = 24;
+    const X = m => L + (m - 21) / (108 - 21) * (w - L - R);
+    const Y = v => T + (Math.log10(0.1) - v) / (Math.log10(0.1) - Math.log10(1e-5)) * (h - T - Bm);
+    g.font = '11px system-ui, sans-serif';
+    g.fillStyle = '#8a94a3'; g.strokeStyle = '#2a313b'; g.lineWidth = 1;
+    for (let e = -5; e <= -1; e++) {
+      const y = Y(e);
+      g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke();
+      g.textAlign = 'right'; g.fillText('1e' + e, L - 6, y + 4);
+    }
+    g.textAlign = 'center';
+    [[21, 'A0'], [33, 'A1'], [45, 'A2'], [57, 'A3'], [69, 'A4'], [81, 'A5'], [93, 'A6'], [105, 'A7']].forEach(([m, t]) => {
+      g.fillText(t, X(m), h - 8);
+    });
+    const pts = Object.keys(saved).map(Number).sort((a, b) => a - b);
+    g.strokeStyle = '#3ddc8480'; g.beginPath();
+    pts.forEach((m, i) => { const x = X(m), y = Y(Math.log10(saved[m].B)); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+    g.fillStyle = '#3ddc84';
+    pts.forEach(m => { g.beginPath(); g.arc(X(m), Y(Math.log10(saved[m].B)), 3.5, 0, 7); g.fill(); });
+    savedEl.textContent = pts.length ? pts.length + ' note' + (pts.length > 1 ? 's' : '') + ' measured (' + pts.map(noteText).join(', ') + ')' : 'No notes measured yet.';
+  }
+
+  // ---------- display ----------
   function render(freq) {
-    const a4 = parseFloat(a4El.value) || 440;
-    const n = describe(freq, a4);
-    const c = Math.max(-50, Math.min(50, n.cents));
-    noteEl.innerHTML = n.name + '<small>' + n.octave + '</small>';
-    freqEl.textContent = freq.toFixed(2) + ' Hz';
-    centsEl.textContent = (n.cents > 0 ? '+' : '') + n.cents.toFixed(1) + '¢';
+    const det = describe(freq);
+    let cents, bigMidi;
+    if (mode === 'target') {
+      bigMidi = targetMidi;
+      cents = 1200 * Math.log2(freq / midiToFreq(targetMidi));
+      freqEl.textContent = 'hearing ' + noteText(det.midi) + ' · ' + freq.toFixed(2) + ' Hz';
+    } else {
+      bigMidi = det.midi;
+      cents = det.cents;
+      freqEl.textContent = freq.toFixed(2) + ' Hz';
+    }
+    const c = Math.max(-50, Math.min(50, cents));
+    noteEl.innerHTML = noteName(bigMidi);
+    centsEl.textContent = (cents > 0 ? '+' : '') + cents.toFixed(1) + '¢';
     needle.style.left = (50 + c) + '%';
-    const abs = Math.abs(n.cents);
+    const abs = Math.abs(cents);
     const color = abs < 3 ? 'var(--ok)' : abs < 10 ? 'var(--warn)' : 'var(--bad)';
     needle.style.background = color;
     centsEl.style.color = color;
-    hintEl.textContent = abs < 3 ? 'In tune' : n.cents > 0 ? 'Too sharp – loosen the string' : 'Too flat – tighten the string';
+    if (mode === 'target' && abs > 100) hintEl.textContent = 'Hearing ' + noteText(det.midi) + ' – play ' + noteText(targetMidi);
+    else hintEl.textContent = abs < 3 ? 'In tune' : cents > 0 ? 'Too sharp – loosen the string' : 'Too flat – tighten the string';
   }
 
   function idle() {
-    noteEl.textContent = '–';
-    freqEl.textContent = 'Listening…';
+    if (mode === 'target') noteEl.innerHTML = noteName(targetMidi); else noteEl.textContent = '–';
+    freqEl.textContent = running ? 'Listening…' : 'Tap Start, then play one note';
     centsEl.textContent = '';
     hintEl.textContent = '';
     needle.style.left = '50%';
     needle.style.background = 'var(--dim)';
   }
 
+  function setTarget(m) {
+    targetMidi = Math.max(21, Math.min(108, m));
+    $('targetName').textContent = noteText(targetMidi);
+    recent.length = 0;
+    idle();
+  }
+
+  function setMode(m) {
+    mode = m;
+    $('mAuto').classList.toggle('on', m === 'auto');
+    $('mTarget').classList.toggle('on', m === 'target');
+    $('targetRow').classList.toggle('show', m === 'target');
+    recent.length = 0;
+    idle();
+  }
+
   // ---------- main loop ----------
   function tick() {
-    analyser.getFloatTimeDomainData(buf);
+    analyser.getFloatTimeDomainData(tbuf);
+    const x = tbuf.subarray(FFT - YIN_N);
     let rms = 0;
-    for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
-    rms = Math.sqrt(rms / buf.length);
+    for (let i = 0; i < x.length; i++) rms += x[i] * x[i];
+    rms = Math.sqrt(rms / x.length);
 
     if (rms > 0.004) {
-      const r = yin(buf, ctx.sampleRate);
+      const r = yin(x, ctx.sampleRate);
       if (r && r.clarity > 0.85) {
         recent.push(r.freq);
         if (recent.length > 5) recent.shift();
         lastGoodTime = performance.now();
-        render(median(recent));
+        const f = median(recent);
+        render(f);
+        const midi = describe(f).midi;
+        const res = measure(f, ctx.sampleRate);
+        if (res.ok) record(midi, res);
+        showInh(res, midi);
         return;
       }
     }
@@ -174,14 +378,16 @@
     if (ctx.state === 'suspended') await ctx.resume();
     const src = ctx.createMediaStreamSource(stream);
     analyser = ctx.createAnalyser();
-    analyser.fftSize = 8192;
-    buf = new Float32Array(analyser.fftSize);
+    analyser.fftSize = FFT;
+    analyser.smoothingTimeConstant = 0.6;
+    tbuf = new Float32Array(FFT);
+    spec = new Float32Array(analyser.frequencyBinCount);
     src.connect(analyser);
     running = true;
     btn.textContent = 'Stop';
     btn.classList.add('stop');
     idle();
-    timer = setInterval(tick, 60);
+    timer = setInterval(tick, 70);
   }
 
   function stop() {
@@ -191,14 +397,32 @@
     ctx && ctx.close();
     btn.textContent = 'Start';
     btn.classList.remove('stop');
-    noteEl.textContent = '–';
-    freqEl.textContent = 'Tap Start, then play one note';
-    centsEl.textContent = '';
-    hintEl.textContent = '';
-    needle.style.left = '50%';
+    inhEl.textContent = 'Play a sustained note to measure it.';
+    idle();
   }
 
+  // ---------- wiring ----------
   btn.addEventListener('click', () => running ? stop() : start());
+  $('mAuto').addEventListener('click', () => setMode('auto'));
+  $('mTarget').addEventListener('click', () => setMode('target'));
+  $('semiDown').addEventListener('click', () => setTarget(targetMidi - 1));
+  $('semiUp').addEventListener('click', () => setTarget(targetMidi + 1));
+  $('octDown').addEventListener('click', () => setTarget(targetMidi - 12));
+  $('octUp').addEventListener('click', () => setTarget(targetMidi + 12));
+  $('clear').addEventListener('click', () => {
+    if (!confirm('Clear all saved measurements?')) return;
+    saved = {}; for (const k in acc) delete acc[k];
+    persist(); drawChart();
+  });
+  document.addEventListener('keydown', e => {
+    if (mode !== 'target' || e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') setTarget(targetMidi - 1);
+    if (e.key === 'ArrowRight') setTarget(targetMidi + 1);
+  });
+  window.addEventListener('resize', drawChart);
+
+  setTarget(69);
+  drawChart();
 })();
 </script>
 </body>
