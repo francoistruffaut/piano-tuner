@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111418">
+<title>Piano Tuner</title>
+<style>
+  :root { --bg:#111418; --card:#1b2027; --text:#e8ecf1; --dim:#8a94a3; --ok:#3ddc84; --warn:#ffb020; --bad:#ff5c5c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+         min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:20px 16px; }
+  h1 { font-size:1.1rem; font-weight:600; color:var(--dim); margin:0 0 16px; letter-spacing:.04em; }
+  .card { background:var(--card); border-radius:20px; padding:24px 20px; width:100%; max-width:420px; text-align:center; }
+  #note { font-size:6rem; font-weight:700; line-height:1; min-height:1em; }
+  #note small { font-size:2rem; font-weight:500; color:var(--dim); }
+  #freq { color:var(--dim); margin-top:6px; min-height:1.4em; }
+  #cents { font-size:1.6rem; margin:14px 0 6px; font-variant-numeric:tabular-nums; min-height:1.3em; }
+  .meter { position:relative; height:46px; margin:10px 0 6px; }
+  .meter .track { position:absolute; left:0; right:0; top:20px; height:6px; border-radius:3px; background:#2a313b; }
+  .meter .center { position:absolute; left:50%; top:6px; width:2px; height:34px; background:var(--ok); transform:translateX(-1px); }
+  .meter .tick { position:absolute; top:14px; width:1px; height:18px; background:#3a4350; }
+  #needle { position:absolute; top:8px; width:6px; height:30px; border-radius:3px; background:var(--dim);
+            left:50%; transform:translateX(-3px); transition:left .08s linear, background .1s; }
+  .labels { display:flex; justify-content:space-between; color:var(--dim); font-size:.75rem; }
+  #hint { margin-top:10px; color:var(--dim); min-height:1.3em; }
+  button { font:inherit; border:0; border-radius:14px; padding:14px 22px; cursor:pointer; width:100%; margin-top:18px;
+           background:var(--ok); color:#04210f; font-weight:700; font-size:1.05rem; }
+  button.stop { background:#2a313b; color:var(--text); }
+  .row { display:flex; align-items:center; justify-content:space-between; margin-top:20px; color:var(--dim); }
+  .row input { width:90px; background:#0f1317; color:var(--text); border:1px solid #2a313b; border-radius:10px;
+               padding:8px 10px; font:inherit; text-align:center; }
+  #err { color:var(--bad); margin-top:12px; min-height:1.2em; font-size:.9rem; }
+  footer { margin-top:18px; color:var(--dim); font-size:.8rem; max-width:420px; text-align:center; line-height:1.4; }
+</style>
+</head>
+<body>
+  <h1>PIANO TUNER</h1>
+  <div class="card">
+    <div id="note">–</div>
+    <div id="freq">Tap Start, then play one note</div>
+    <div id="cents"></div>
+    <div class="meter">
+      <div class="track"></div>
+      <div class="tick" style="left:0"></div>
+      <div class="tick" style="left:25%"></div>
+      <div class="tick" style="left:75%"></div>
+      <div class="tick" style="right:0"></div>
+      <div class="center"></div>
+      <div id="needle"></div>
+    </div>
+    <div class="labels"><span>-50¢ flat</span><span>in tune</span><span>sharp +50¢</span></div>
+    <div id="hint"></div>
+    <button id="toggle">Start</button>
+    <div class="row">
+      <label for="a4">A4 reference (Hz)</label>
+      <input id="a4" type="number" value="440" min="400" max="480" step="0.1" inputmode="decimal">
+    </div>
+    <div id="err"></div>
+  </div>
+  <footer>Play one string at a time and let it ring. Mute the neighboring strings (felt strip or mutes) for the best reading.</footer>
+
+<script>
+(() => {
+  const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  const $ = id => document.getElementById(id);
+  const noteEl = $('note'), freqEl = $('freq'), centsEl = $('cents'), needle = $('needle'),
+        hintEl = $('hint'), btn = $('toggle'), errEl = $('err'), a4El = $('a4');
+
+  let ctx, analyser, stream, buf, running = false, timer = null;
+  const recent = [];           // recent frequency readings for smoothing
+  let lastGoodTime = 0;
+
+  // ---------- YIN pitch detection ----------
+  function yin(x, sr) {
+    const W = x.length >> 1;
+    const tauMax = Math.min(W - 1, Math.floor(sr / 24));   // lowest ~24 Hz (below A0)
+    const tauMin = Math.max(2, Math.floor(sr / 4500));     // highest ~4500 Hz
+    const d = new Float32Array(tauMax + 1);
+    for (let tau = 1; tau <= tauMax; tau++) {
+      let s = 0;
+      for (let i = 0; i < W; i++) { const v = x[i] - x[i + tau]; s += v * v; }
+      d[tau] = s;
+    }
+    // cumulative mean normalized difference
+    const cm = new Float32Array(tauMax + 1);
+    cm[0] = 1;
+    let run = 0;
+    for (let tau = 1; tau <= tauMax; tau++) {
+      run += d[tau];
+      cm[tau] = run ? d[tau] * tau / run : 1;
+    }
+    const THRESH = 0.12;
+    let tau = -1;
+    for (let t = tauMin; t < tauMax; t++) {
+      if (cm[t] < THRESH) {
+        while (t + 1 < tauMax && cm[t + 1] < cm[t]) t++;
+        tau = t; break;
+      }
+    }
+    if (tau < 0) return null;
+    // parabolic interpolation for sub-sample accuracy
+    const a = cm[tau - 1], b = cm[tau], c = cm[tau + 1];
+    const denom = a - 2 * b + c;
+    const shift = denom ? 0.5 * (a - c) / denom : 0;
+    return { freq: sr / (tau + shift), clarity: 1 - cm[tau] };
+  }
+
+  // ---------- helpers ----------
+  const median = arr => { const s = [...arr].sort((a, b) => a - b); return s[s.length >> 1]; };
+
+  function describe(freq, a4) {
+    const midiF = 69 + 12 * Math.log2(freq / a4);
+    const midi = Math.round(midiF);
+    const cents = (midiF - midi) * 100;
+    return { name: NAMES[((midi % 12) + 12) % 12], octave: Math.floor(midi / 12) - 1, cents, midi };
+  }
+
+  function render(freq) {
+    const a4 = parseFloat(a4El.value) || 440;
+    const n = describe(freq, a4);
+    const c = Math.max(-50, Math.min(50, n.cents));
+    noteEl.innerHTML = n.name + '<small>' + n.octave + '</small>';
+    freqEl.textContent = freq.toFixed(2) + ' Hz';
+    centsEl.textContent = (n.cents > 0 ? '+' : '') + n.cents.toFixed(1) + '¢';
+    needle.style.left = (50 + c) + '%';
+    const abs = Math.abs(n.cents);
+    const color = abs < 3 ? 'var(--ok)' : abs < 10 ? 'var(--warn)' : 'var(--bad)';
+    needle.style.background = color;
+    centsEl.style.color = color;
+    hintEl.textContent = abs < 3 ? 'In tune' : n.cents > 0 ? 'Too sharp – loosen the string' : 'Too flat – tighten the string';
+  }
+
+  function idle() {
+    noteEl.textContent = '–';
+    freqEl.textContent = 'Listening…';
+    centsEl.textContent = '';
+    hintEl.textContent = '';
+    needle.style.left = '50%';
+    needle.style.background = 'var(--dim)';
+  }
+
+  // ---------- main loop ----------
+  function tick() {
+    analyser.getFloatTimeDomainData(buf);
+    let rms = 0;
+    for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / buf.length);
+
+    if (rms > 0.004) {
+      const r = yin(buf, ctx.sampleRate);
+      if (r && r.clarity > 0.85) {
+        recent.push(r.freq);
+        if (recent.length > 5) recent.shift();
+        lastGoodTime = performance.now();
+        render(median(recent));
+        return;
+      }
+    }
+    if (performance.now() - lastGoodTime > 700) { recent.length = 0; idle(); }
+  }
+
+  async function start() {
+    errEl.textContent = '';
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+    } catch (e) {
+      errEl.textContent = 'Microphone blocked. Allow mic access in your browser, and make sure the page is opened over https.';
+      return;
+    }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') await ctx.resume();
+    const src = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 8192;
+    buf = new Float32Array(analyser.fftSize);
+    src.connect(analyser);
+    running = true;
+    btn.textContent = 'Stop';
+    btn.classList.add('stop');
+    idle();
+    timer = setInterval(tick, 60);
+  }
+
+  function stop() {
+    running = false;
+    clearInterval(timer);
+    stream && stream.getTracks().forEach(t => t.stop());
+    ctx && ctx.close();
+    btn.textContent = 'Start';
+    btn.classList.remove('stop');
+    noteEl.textContent = '–';
+    freqEl.textContent = 'Tap Start, then play one note';
+    centsEl.textContent = '';
+    hintEl.textContent = '';
+    needle.style.left = '50%';
+  }
+
+  btn.addEventListener('click', () => running ? stop() : start());
+})();
+</script>
+</body>
+</html>
