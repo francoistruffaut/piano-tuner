@@ -10,7 +10,8 @@
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
          min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:20px 16px 40px; }
-  h1 { font-size:1.1rem; font-weight:600; color:var(--dim); margin:0 0 16px; letter-spacing:.04em; }
+  h1 { font-size:1.1rem; font-weight:600; color:var(--dim); margin:0 0 4px; letter-spacing:.04em; }
+  .ver { color:var(--dim); font-size:.75rem; margin-bottom:14px; }
   h2 { font-size:.95rem; font-weight:600; color:var(--dim); margin:0 0 10px; letter-spacing:.03em; }
   .card { background:var(--card); border-radius:20px; padding:22px 20px; width:100%; max-width:420px; text-align:center; margin-bottom:16px; }
   button { font:inherit; border:0; cursor:pointer; color:var(--text); background:var(--line); border-radius:12px; padding:10px 14px; }
@@ -27,6 +28,7 @@
   #note { font-size:5.6rem; font-weight:700; line-height:1; min-height:1em; }
   #note small { font-size:2rem; font-weight:500; color:var(--dim); }
   #freq { color:var(--dim); margin-top:6px; min-height:1.4em; }
+  #tgt { color:var(--dim); font-size:.85rem; min-height:1.3em; margin-top:2px; }
   #cents { font-size:1.6rem; margin:12px 0 6px; font-variant-numeric:tabular-nums; min-height:1.3em; }
   .meter { position:relative; height:46px; margin:10px 0 6px; }
   .meter .track { position:absolute; left:0; right:0; top:20px; height:6px; border-radius:3px; background:var(--line); }
@@ -36,20 +38,27 @@
             left:50%; transform:translateX(-3px); transition:left .08s linear, background .1s; }
   .labels { display:flex; justify-content:space-between; color:var(--dim); font-size:.75rem; }
   #hint { margin-top:10px; color:var(--dim); min-height:1.3em; }
-  .row { display:flex; align-items:center; justify-content:space-between; margin-top:18px; color:var(--dim); }
-  .row input { width:90px; background:#0f1317; color:var(--text); border:1px solid var(--line); border-radius:10px;
-               padding:8px 10px; font:inherit; text-align:center; }
+  .row { display:flex; align-items:center; justify-content:space-between; margin-top:18px; color:var(--dim); gap:10px; }
+  .row input, .row select { background:#0f1317; color:var(--text); border:1px solid var(--line); border-radius:10px;
+               padding:8px 10px; font:inherit; }
+  .row input { width:90px; text-align:center; }
+  .row select { max-width:230px; }
   #err { color:var(--bad); margin-top:12px; min-height:1.2em; font-size:.9rem; }
-  #inh { font-variant-numeric:tabular-nums; min-height:2.6em; line-height:1.4; }
+  #inh { font-variant-numeric:tabular-nums; min-height:3.9em; line-height:1.45; }
   #inh b { color:var(--text); }
-  canvas { width:100%; height:200px; display:block; }
+  canvas { width:100%; height:190px; display:block; margin-top:8px; }
   .small { color:var(--dim); font-size:.8rem; line-height:1.4; margin-top:8px; }
   .link { background:transparent; color:var(--dim); text-decoration:underline; padding:6px; margin-top:6px; font-size:.85rem; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:.85rem; font-variant-numeric:tabular-nums; }
+  th { color:var(--dim); font-weight:500; text-align:right; padding:3px 4px; }
+  td { text-align:right; padding:3px 4px; border-top:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
   footer { color:var(--dim); font-size:.8rem; max-width:420px; text-align:center; line-height:1.4; }
 </style>
 </head>
 <body>
   <h1>PIANO TUNER</h1>
+  <div class="ver">version 3 · stretch tuning</div>
 
   <div class="card">
     <div class="seg">
@@ -66,6 +75,7 @@
 
     <div id="note">–</div>
     <div id="freq">Tap Start, then play one note</div>
+    <div id="tgt"></div>
     <div id="cents"></div>
     <div class="meter">
       <div class="track"></div>
@@ -87,16 +97,33 @@
   </div>
 
   <div class="card">
+    <h2>STRETCH TUNING</h2>
+    <div class="row" style="margin-top:0">
+      <label for="style">Octave style</label>
+      <select id="style">
+        <option value="none">None (equal temperament)</option>
+        <option value="mild">Mild (2:1 octaves)</option>
+        <option value="medium" selected>Medium (4:2 octaves)</option>
+        <option value="wide">Wide (6:3 octaves)</option>
+      </select>
+    </div>
+    <div id="curveStatus" class="small"></div>
+    <canvas id="chart2"></canvas>
+    <div class="small">Cents each note's target sits above (+) or below (−) equal temperament. Flat in the bass, sharp in the treble.</div>
+    <table id="stretchTable"></table>
+  </div>
+
+  <div class="card">
     <h2>INHARMONICITY (live)</h2>
     <div id="inh">Play a sustained note to measure it.</div>
-    <div class="small">Piano strings are stiff, so their overtones run sharp. The B value says how much. The app measures it from the overtones of each note you play.</div>
+    <div class="small">Piano strings are stiff, so their overtones run sharp. The B value says how much. Readings are only saved after the note settles, and notes whose readings disagree are flagged and ignored.</div>
   </div>
 
   <div class="card">
     <h2>YOUR PIANO'S MEASUREMENTS</h2>
     <canvas id="chart"></canvas>
     <div id="saved" class="small">No notes measured yet.</div>
-    <div class="small">Play notes across the keyboard (every few keys is enough) to fill this in. It stays saved in this browser.</div>
+    <div class="small">Green dots are stable. Orange rings are unstable and ignored. Play notes every few keys, one string at a time if you can. It stays saved in this browser.</div>
     <button id="clear" class="link">Clear measurements</button>
   </div>
 
@@ -106,36 +133,41 @@
 (() => {
   const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
   const $ = id => document.getElementById(id);
-  const noteEl = $('note'), freqEl = $('freq'), centsEl = $('cents'), needle = $('needle'),
-        hintEl = $('hint'), btn = $('toggle'), errEl = $('err'), a4El = $('a4'),
-        inhEl = $('inh'), savedEl = $('saved'), canvas = $('chart');
+  const noteEl = $('note'), freqEl = $('freq'), centsEl = $('cents'), needle = $('needle'), tgtEl = $('tgt'),
+        hintEl = $('hint'), btn = $('toggle'), errEl = $('err'), a4El = $('a4'), styleEl = $('style'),
+        inhEl = $('inh'), savedEl = $('saved'), statusEl = $('curveStatus'),
+        canvasB = $('chart'), canvasS = $('chart2');
 
   let ctx, analyser, stream, tbuf, spec, running = false, timer = null;
   let mode = 'auto';
   let targetMidi = 69;
   const recent = [];
   let lastGoodTime = 0;
+  let active = false, onsetT = 0, peakRms = 0, lastRms = 0;
 
   const FFT = 32768;
   const YIN_N = 8192;
 
-  // ---------- persistent measurements ----------
-  const KEY = 'pianoTuner.inharmonicity.v1';
-  let saved = {};                 // midi -> { B, f0, count }
-  const acc = {};                 // midi -> recent B estimates (in memory)
+  // ---------- storage ----------
+  const KEY = 'pianoTuner.inharmonicity.v2';       // new format: older v1 readings are not reused
+  const SKEY = 'pianoTuner.settings.v1';
+  let saved = {};                                   // midi -> { B, f1, count, spread, unstable, low }
+  const acc = {};                                   // midi -> recent log10(B) estimates (this session)
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} }
+  let style = 'medium';
+  try { const s = JSON.parse(localStorage.getItem(SKEY) || '{}'); if (s.style) style = s.style; } catch (e) {}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} };
+  const persistSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify({ style })); } catch (e) {} };
 
   // ---------- helpers ----------
   const median = arr => { const s = [...arr].sort((a, b) => a - b); return s[s.length >> 1]; };
   const noteName = m => NAMES[((m % 12) + 12) % 12] + '<small>' + (Math.floor(m / 12) - 1) + '</small>';
   const noteText = m => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
   const a4 = () => parseFloat(a4El.value) || 440;
-  const midiToFreq = m => a4() * Math.pow(2, (m - 69) / 12);
+  const fmtC = c => (c > 0.05 ? '+' : c < -0.05 ? '−' : '') + Math.abs(c).toFixed(1) + '¢';
   function describe(freq) {
     const midiF = 69 + 12 * Math.log2(freq / a4());
-    const midi = Math.round(midiF);
-    return { midi, cents: (midiF - midi) * 100 };
+    return Math.round(midiF);
   }
 
   // ---------- YIN pitch detection ----------
@@ -171,9 +203,91 @@
     return { freq: sr / (tau + shift), clarity: 1 - cm[tau] };
   }
 
+  // ---------- typical-piano prior and your measured curve ----------
+  const DEF_PTS = [[21,-3.2],[33,-3.5],[45,-3.7],[60,-3.5],[72,-3.2],[84,-2.6],[96,-2.0],[108,-1.4]];
+  function defLogB(m) {
+    if (m <= DEF_PTS[0][0]) return DEF_PTS[0][1];
+    for (let i = 1; i < DEF_PTS.length; i++) {
+      if (m <= DEF_PTS[i][0]) {
+        const [m0, y0] = DEF_PTS[i - 1], [m1, y1] = DEF_PTS[i];
+        return y0 + (y1 - y0) * (m - m0) / (m1 - m0);
+      }
+    }
+    return DEF_PTS[DEF_PTS.length - 1][1];
+  }
+  function maxB(m) { return Math.min(0.1, m <= 72 ? 2e-3 : 2e-3 * Math.pow(10, 0.05 * (m - 72))); }
+  const MIN_B = 2e-5;
+
+  let curve = { user: false, n: 0, off: null };
+  function buildCurve() {
+    const pts = Object.keys(saved).map(Number).filter(m => !saved[m].unstable)
+      .map(m => ({ m, d: Math.log10(saved[m].B) - defLogB(m), w: saved[m].low ? 0.5 : 1, rw: 1 }));
+    if (pts.length < 3) { curve = { user: false, n: pts.length, off: null }; return; }
+    const H = 7;
+    const off = m => {
+      let zmin = Infinity;
+      for (const p of pts) { const z = (m - p.m) / H; zmin = Math.min(zmin, z * z); }
+      let s = 0, ws = 0;
+      for (const p of pts) {
+        const z = (m - p.m) / H;
+        const w = p.w * p.rw * Math.exp(-0.5 * (z * z - zmin));
+        s += w * p.d; ws += w;
+      }
+      return s / ws;
+    };
+    for (let it = 0; it < 2; it++) pts.forEach(p => { const r = p.d - off(p.m); p.rw = 1 / (1 + (r / 0.15) * (r / 0.15)); });
+    curve = { user: true, n: pts.length, off };
+  }
+  const logB = m => defLogB(m) + (curve.user ? curve.off(m) : 0);
+  const Bof = m => Math.pow(10, logB(m));
+
+  // ---------- stretch targets ----------
+  const STYLES = { none: { k: 0 }, mild: { k: 1 }, medium: { k: 2 }, wide: { k: 3 } };
+  let targets = { S: [], cents: [] };
+
+  function kAt(lo) {
+    const k0 = STYLES[style].k;
+    if (k0 <= 1) return k0;
+    if (lo <= 72) return k0;
+    if (lo >= 84) return 1;
+    return k0 + (1 - k0) * (lo - 72) / 12;
+  }
+
+  // Octave rule: partial 2k of the lower note matches partial k of the upper note.
+  // f_n = n * f0 * sqrt(1 + B n^2)   (f0 = ideal fundamental, sounding fundamental = f0*sqrt(1+B))
+  function buildTargets() {
+    const A = a4();
+    const S = [], cents = [], Bm = [], f0 = [];
+    for (let m = 21; m <= 108; m++) Bm[m] = Bof(m);
+    if (STYLES[style].k === 0) {
+      for (let m = 21; m <= 108; m++) S[m] = A * Math.pow(2, (m - 69) / 12);
+    } else {
+      const up = lo => { const k = kAt(lo); return 2 * f0[lo] * Math.sqrt(1 + 4 * k * k * Bm[lo]) / Math.sqrt(1 + k * k * Bm[lo + 12]); };
+      const down = hi => { const lo = hi - 12, k = kAt(lo); return f0[hi] * Math.sqrt(1 + k * k * Bm[hi]) / (2 * Math.sqrt(1 + 4 * k * k * Bm[lo])); };
+      f0[69] = A / Math.sqrt(1 + Bm[69]);
+      f0[57] = down(69);
+      for (let j = 1; j <= 11; j++) f0[57 + j] = f0[57] * Math.pow(f0[69] / f0[57], j / 12);
+      for (let b = 57; b <= 68; b++) {
+        for (let x = b; x + 12 <= 108; x += 12) f0[x + 12] = up(x);
+        for (let x = b; x - 12 >= 21; x -= 12) f0[x - 12] = down(x);
+      }
+      for (let m = 21; m <= 108; m++) S[m] = f0[m] * Math.sqrt(1 + Bm[m]);
+    }
+    for (let m = 21; m <= 108; m++) cents[m] = 1200 * Math.log2(S[m] / (A * Math.pow(2, (m - 69) / 12)));
+    targets = { S, cents };
+  }
+
+  function nearestTarget(freq) {
+    let best = 69, bd = Infinity;
+    for (let m = 21; m <= 108; m++) {
+      const d = Math.abs(Math.log2(freq / targets.S[m]));
+      if (d < bd) { bd = d; best = m; }
+    }
+    return best;
+  }
+
   // ---------- inharmonicity measurement ----------
-  // Model: f_n = n * f0 * sqrt(1 + B n^2)
-  // Rearranged: (f_n / n)^2 = f0^2 + (f0^2 * B) * n^2  -> straight line in n^2.
+  // (f_n / n)^2 = f0^2 + (f0^2 * B) * n^2  -> straight line in n^2
   function fitB(parts) {
     const k = parts.length;
     let sx = 0, sy = 0, sxx = 0, sxy = 0;
@@ -189,6 +303,23 @@
     return { B: slope / icpt, f0: Math.sqrt(icpt) };
   }
 
+  // Fit, then drop the worst-fitting peak until the rest line up (within ~8 cents RMS).
+  function robustFit(parts0, minParts) {
+    const parts = parts0.slice();
+    for (let guard = 0; guard < 12; guard++) {
+      if (parts.length < minParts) return null;
+      const fit = fitB(parts);
+      if (!fit) return null;
+      const res = parts.map(p => 1200 * Math.log2(p.f / (p.n * fit.f0 * Math.sqrt(1 + fit.B * p.n * p.n))));
+      const rms = Math.sqrt(res.reduce((s, r) => s + r * r, 0) / res.length);
+      if (rms <= 8) return { B: fit.B, f0: fit.f0, parts: parts.length, rms };
+      let wi = 0;
+      res.forEach((r, i) => { if (Math.abs(r) > Math.abs(res[wi])) wi = i; });
+      parts.splice(wi, 1);
+    }
+    return null;
+  }
+
   function noiseFloor(binHz) {
     const top = Math.min(spec.length - 1, Math.floor(5000 / binHz));
     const arr = Array.prototype.slice.call(spec, 2, top);
@@ -202,119 +333,184 @@
     if (hi - lo < 3) return null;
     let k = lo;
     for (let i = lo; i <= hi; i++) if (spec[i] > spec[k]) k = i;
-    if (k <= lo || k >= hi) return null;                    // must be an interior peak
-    if (spec[k] < floor + 12) return null;                  // must stand out from noise
+    if (k <= lo || k >= hi) return null;
+    if (spec[k] < floor + 12) return null;
     const a = spec[k - 1], b = spec[k], c = spec[k + 1];
     const denom = a - 2 * b + c;
     const delta = denom ? 0.5 * (a - c) / denom : 0;
     return (k + delta) * binHz;
   }
 
-  function measure(f0, sr) {
+  function measure(f0, sr, midi) {
     analyser.getFloatFrequencyData(spec);
     const binHz = sr / FFT;
     const floor = noiseFloor(binHz);
+    const need = midi >= 84 ? 3 : 4;
+    const tol = midi < 72 ? 0.02 : 0.05;
     const parts = [];
-    let Bcur = 0;
-    for (let n = 1; n <= 24; n++) {
+    let Bcur = Bof(midi), miss = 0;
+    for (let n = 1; n <= 16; n++) {
       const pred = n * f0 * Math.sqrt(1 + Bcur * n * n);
-      if (pred > 8000) break;
-      const f = peakNear(pred, n === 1 ? 0.03 : 0.015, binHz, floor);
+      if (pred > 9000) break;
+      const f = peakNear(pred, n === 1 ? 0.03 : tol, binHz, floor);
       if (f) {
+        miss = 0;
         parts.push({ n, f });
         if (parts.length >= 3) {
           const fit = fitB(parts);
-          if (fit && fit.B > 0 && fit.B < 0.05) Bcur = fit.B;
+          if (fit && fit.B > 0 && fit.B < 0.1) Bcur = fit.B;
         }
-      }
+      } else if (++miss >= 3 && n > 4) break;
     }
-    if (parts.length < 4) return { parts: parts.length, ok: false };
-    const fit = fitB(parts);
-    if (!fit || fit.B < 2e-6 || fit.B > 0.05) return { parts: parts.length, ok: false };
-    return { parts: parts.length, ok: true, B: fit.B, f0: fit.f0 };
+    if (parts.length < need) return { ok: false, reason: 'partials', parts: parts.length, need };
+    const fit = robustFit(parts, need);
+    if (!fit) return { ok: false, reason: 'fit', parts: parts.length, need };
+    if (fit.B < MIN_B || fit.B > maxB(midi)) return { ok: false, reason: 'range', parts: fit.parts, need };
+    return { ok: true, parts: fit.parts, B: fit.B, f0: fit.f0, f1: fit.f0 * Math.sqrt(1 + fit.B), rms: fit.rms };
   }
 
   function record(midi, m) {
     const list = acc[midi] || (acc[midi] = []);
-    list.push(m.B);
-    if (list.length > 25) list.shift();
-    if (list.length >= 6 && list.length % 3 === 0) {
-      saved[midi] = { B: median(list), f0: m.f0, count: list.length };
+    list.push(Math.log10(m.B));
+    if (list.length > 40) list.shift();
+    if (list.length >= 8 && list.length % 4 === 0) {
+      const med = median(list);
+      const mad = median(list.map(v => Math.abs(v - med)));
+      saved[midi] = { B: Math.pow(10, med), f1: m.f1, count: list.length, spread: mad, unstable: mad > 0.08, low: midi >= 84 };
       persist();
-      drawChart();
+      refreshAll();
     }
   }
 
-  function showInh(res, midi) {
+  function showInh(res, midi, recordOK) {
     if (!res) { inhEl.textContent = 'Play a sustained note to measure it.'; return; }
     if (!res.ok) {
-      inhEl.innerHTML = 'Partials found: <b>' + res.parts + '</b> · need 4+. Let the note ring, or try a note in the middle of the keyboard.';
+      const why = {
+        partials: 'only ' + res.parts + ' clear overtones found (need ' + res.need + '+). Let the note ring, or try the middle of the keyboard.',
+        fit: 'the overtone peaks don\'t line up cleanly (a ringing neighbor or beating strings, probably), so this reading is ignored.',
+        range: 'that B value isn\'t plausible for this note, so it was ignored.'
+      }[res.reason];
+      inhEl.textContent = noteText(midi) + ' · ' + why;
       return;
     }
     const list = acc[midi] || [];
-    const stable = list.length ? median(list) : res.B;
-    inhEl.innerHTML = noteText(midi) + ' · partials: <b>' + res.parts + '</b><br>B = <b>' + stable.toExponential(2) +
-      '</b> · true fundamental <b>' + res.f0.toFixed(2) + ' Hz</b><br><span style="color:var(--dim)">readings: ' + list.length + (list.length >= 6 ? ' · saved' : '') + '</span>';
+    const med = list.length ? Math.pow(10, median(list)) : res.B;
+    const s = saved[midi];
+    let status;
+    if (!recordOK) status = 'waiting for the note to settle…';
+    else if (list.length < 8) status = 'recording… ' + list.length + '/8';
+    else if (s && s.unstable) status = '<span style="color:var(--warn)">unstable – readings disagree, not used</span>';
+    else status = '<span style="color:var(--ok)">stable · saved</span>';
+    inhEl.innerHTML = noteText(midi) + ' · partials <b>' + res.parts + '</b> · fit ±' + res.rms.toFixed(1) + '¢<br>' +
+      'B = <b>' + med.toExponential(2) + '</b> · fundamental <b>' + res.f1.toFixed(2) + ' Hz</b><br>' + status;
   }
 
-  // ---------- chart ----------
-  function drawChart() {
+  // ---------- charts ----------
+  function prep(c) {
     const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    canvas.width = w * dpr; canvas.height = h * dpr;
-    const g = canvas.getContext('2d');
+    const w = c.clientWidth, h = c.clientHeight;
+    c.width = w * dpr; c.height = h * dpr;
+    const g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    const L = 40, R = 8, T = 8, Bm = 24;
-    const X = m => L + (m - 21) / (108 - 21) * (w - L - R);
-    const Y = v => T + (Math.log10(0.1) - v) / (Math.log10(0.1) - Math.log10(1e-5)) * (h - T - Bm);
     g.font = '11px system-ui, sans-serif';
-    g.fillStyle = '#8a94a3'; g.strokeStyle = '#2a313b'; g.lineWidth = 1;
-    for (let e = -5; e <= -1; e++) {
-      const y = Y(e);
-      g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke();
-      g.textAlign = 'right'; g.fillText('1e' + e, L - 6, y + 4);
-    }
-    g.textAlign = 'center';
-    [[21, 'A0'], [33, 'A1'], [45, 'A2'], [57, 'A3'], [69, 'A4'], [81, 'A5'], [93, 'A6'], [105, 'A7']].forEach(([m, t]) => {
-      g.fillText(t, X(m), h - 8);
+    return [g, w, h];
+  }
+  const L = 44, R = 8, T = 8, BM = 24;
+  function xAxis(g, w, h) {
+    g.fillStyle = '#8a94a3'; g.textAlign = 'center';
+    [[21,'A0'],[33,'A1'],[45,'A2'],[57,'A3'],[69,'A4'],[81,'A5'],[93,'A6'],[105,'A7']].forEach(([m, t]) => g.fillText(t, L + (m - 21) / 87 * (w - L - R), h - 8));
+  }
+
+  function drawBChart() {
+    const [g, w, h] = prep(canvasB);
+    const X = m => L + (m - 21) / 87 * (w - L - R);
+    const Y = v => T + (-1 - Math.max(-5, Math.min(-1, v))) / 4 * (h - T - BM);
+    g.strokeStyle = '#2a313b'; g.lineWidth = 1; g.fillStyle = '#8a94a3'; g.textAlign = 'right';
+    for (let e = -5; e <= -1; e++) { g.beginPath(); g.moveTo(L, Y(e)); g.lineTo(w - R, Y(e)); g.stroke(); g.fillText('1e' + e, L - 6, Y(e) + 4); }
+    xAxis(g, w, h);
+    g.strokeStyle = curve.user ? '#3ddc8470' : '#8a94a380';
+    g.setLineDash(curve.user ? [] : [4, 4]);
+    g.beginPath();
+    for (let m = 21; m <= 108; m++) { const x = X(m), y = Y(logB(m)); m === 21 ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke(); g.setLineDash([]);
+    Object.keys(saved).map(Number).forEach(m => {
+      const s = saved[m], x = X(m), y = Y(Math.log10(s.B));
+      g.beginPath(); g.arc(x, y, s.unstable ? 4 : s.low ? 3 : 3.6, 0, 7);
+      if (s.unstable) { g.strokeStyle = '#ffb020'; g.lineWidth = 1.5; g.stroke(); }
+      else { g.fillStyle = s.low ? '#8fe6b2' : '#3ddc84'; g.fill(); }
     });
-    const pts = Object.keys(saved).map(Number).sort((a, b) => a - b);
-    g.strokeStyle = '#3ddc8480'; g.beginPath();
-    pts.forEach((m, i) => { const x = X(m), y = Y(Math.log10(saved[m].B)); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    const keys = Object.keys(saved).map(Number).sort((a, b) => a - b);
+    const good = keys.filter(m => !saved[m].unstable), bad = keys.filter(m => saved[m].unstable);
+    savedEl.textContent = keys.length
+      ? 'Stable: ' + (good.map(noteText).join(', ') || 'none') + (bad.length ? ' · Unstable (ignored): ' + bad.map(noteText).join(', ') : '')
+      : 'No notes measured yet.';
+  }
+
+  function drawStretchChart() {
+    const [g, w, h] = prep(canvasS);
+    const vals = [];
+    for (let m = 21; m <= 108; m++) vals.push(targets.cents[m]);
+    let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+    lo = Math.floor((lo - 4) / 10) * 10; hi = Math.ceil((hi + 4) / 10) * 10;
+    if (hi - lo < 40) { lo -= 10; hi += 10; }
+    const step = (hi - lo) > 90 ? 20 : 10;
+    const X = m => L + (m - 21) / 87 * (w - L - R);
+    const Y = v => T + (hi - v) / (hi - lo) * (h - T - BM);
+    g.lineWidth = 1; g.textAlign = 'right';
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+      g.strokeStyle = v === 0 ? '#5a6678' : '#2a313b';
+      g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - R, Y(v)); g.stroke();
+      g.fillStyle = '#8a94a3'; g.fillText((v > 0 ? '+' : '') + v + '¢', L - 6, Y(v) + 4);
+    }
+    xAxis(g, w, h);
+    g.strokeStyle = '#3ddc84'; g.lineWidth = 2; g.beginPath();
+    for (let m = 21; m <= 108; m++) { const x = X(m), y = Y(targets.cents[m]); m === 21 ? g.moveTo(x, y) : g.lineTo(x, y); }
     g.stroke();
-    g.fillStyle = '#3ddc84';
-    pts.forEach(m => { g.beginPath(); g.arc(X(m), Y(Math.log10(saved[m].B)), 3.5, 0, 7); g.fill(); });
-    savedEl.textContent = pts.length ? pts.length + ' note' + (pts.length > 1 ? 's' : '') + ' measured (' + pts.map(noteText).join(', ') + ')' : 'No notes measured yet.';
+  }
+
+  function renderStatusAndTable() {
+    const bad = Object.keys(saved).filter(m => saved[m].unstable).length;
+    if (curve.user) statusEl.textContent = 'Using your measurements (' + curve.n + ' stable notes). Notes you haven\'t measured follow the shape of a typical piano.';
+    else statusEl.textContent = 'Using typical piano values. Measure at least 3 stable notes (' + curve.n + ' so far' + (bad ? ', ' + bad + ' unstable' : '') + ') to use your own piano\'s.';
+    let html = '<tr><th>Note</th><th>Target</th><th>vs equal temp.</th></tr>';
+    [21, 33, 45, 57, 69, 81, 93, 105, 108].forEach(m => {
+      html += '<tr><td>' + noteText(m) + '</td><td>' + targets.S[m].toFixed(2) + ' Hz</td><td>' + fmtC(targets.cents[m]) + '</td></tr>';
+    });
+    $('stretchTable').innerHTML = html;
+  }
+
+  function refreshAll() {
+    buildCurve(); buildTargets();
+    drawBChart(); drawStretchChart(); renderStatusAndTable();
+    if (!running || performance.now() - lastGoodTime > 700) idle();
   }
 
   // ---------- display ----------
+  function targetInfo(m) {
+    tgtEl.textContent = 'Target ' + targets.S[m].toFixed(2) + ' Hz' + (STYLES[style].k ? ' · ' + fmtC(targets.cents[m]) + ' vs equal temperament' : '');
+  }
+
   function render(freq) {
-    const det = describe(freq);
-    let cents, bigMidi;
-    if (mode === 'target') {
-      bigMidi = targetMidi;
-      cents = 1200 * Math.log2(freq / midiToFreq(targetMidi));
-      freqEl.textContent = 'hearing ' + noteText(det.midi) + ' · ' + freq.toFixed(2) + ' Hz';
-    } else {
-      bigMidi = det.midi;
-      cents = det.cents;
-      freqEl.textContent = freq.toFixed(2) + ' Hz';
-    }
-    const c = Math.max(-50, Math.min(50, cents));
-    noteEl.innerHTML = noteName(bigMidi);
-    centsEl.textContent = (cents > 0 ? '+' : '') + cents.toFixed(1) + '¢';
-    needle.style.left = (50 + c) + '%';
+    const tm = mode === 'target' ? targetMidi : nearestTarget(freq);
+    const cents = 1200 * Math.log2(freq / targets.S[tm]);
+    const det = nearestTarget(freq);
+    freqEl.textContent = mode === 'target' ? 'hearing ' + noteText(det) + ' · ' + freq.toFixed(2) + ' Hz' : freq.toFixed(2) + ' Hz';
+    noteEl.innerHTML = noteName(tm);
+    targetInfo(tm);
+    centsEl.textContent = fmtC(cents);
+    needle.style.left = (50 + Math.max(-50, Math.min(50, cents))) + '%';
     const abs = Math.abs(cents);
     const color = abs < 3 ? 'var(--ok)' : abs < 10 ? 'var(--warn)' : 'var(--bad)';
     needle.style.background = color;
     centsEl.style.color = color;
-    if (mode === 'target' && abs > 100) hintEl.textContent = 'Hearing ' + noteText(det.midi) + ' – play ' + noteText(targetMidi);
+    if (mode === 'target' && abs > 100) hintEl.textContent = 'Hearing ' + noteText(det) + ' – play ' + noteText(targetMidi);
     else hintEl.textContent = abs < 3 ? 'In tune' : cents > 0 ? 'Too sharp – loosen the string' : 'Too flat – tighten the string';
   }
 
   function idle() {
-    if (mode === 'target') noteEl.innerHTML = noteName(targetMidi); else noteEl.textContent = '–';
+    if (mode === 'target') { noteEl.innerHTML = noteName(targetMidi); targetInfo(targetMidi); }
+    else { noteEl.textContent = '–'; tgtEl.textContent = ''; }
     freqEl.textContent = running ? 'Listening…' : 'Tap Start, then play one note';
     centsEl.textContent = '';
     hintEl.textContent = '';
@@ -345,23 +541,30 @@
     let rms = 0;
     for (let i = 0; i < x.length; i++) rms += x[i] * x[i];
     rms = Math.sqrt(rms / x.length);
+    const now = performance.now();
 
     if (rms > 0.004) {
+      if (!active || rms > lastRms * 1.8 + 0.003) { active = true; onsetT = now; peakRms = rms; }
+      peakRms = Math.max(peakRms, rms);
       const r = yin(x, ctx.sampleRate);
+      lastRms = rms;
       if (r && r.clarity > 0.85) {
-        recent.push(r.freq);
-        if (recent.length > 5) recent.shift();
-        lastGoodTime = performance.now();
-        const f = median(recent);
-        render(f);
-        const midi = describe(f).midi;
-        const res = measure(f, ctx.sampleRate);
-        if (res.ok) record(midi, res);
-        showInh(res, midi);
+        const midiEst = describe(r.freq);
+        const m = measure(r.freq, ctx.sampleRate, midiEst);
+        recent.push(m.ok ? m.f1 : r.freq);
+        if (recent.length > 7) recent.shift();
+        lastGoodTime = now;
+        const p = median(recent);
+        render(p);
+        const recordOK = now - onsetT > 350 && rms > 0.35 * peakRms && rms > 0.006;
+        const key = describe(p);
+        if (m.ok && recordOK) record(key, m);
+        showInh(m, key, recordOK);
         return;
       }
     }
-    if (performance.now() - lastGoodTime > 700) { recent.length = 0; idle(); }
+    lastRms = rms;
+    if (now - lastGoodTime > 700) { recent.length = 0; active = false; idle(); }
   }
 
   async function start() {
@@ -383,7 +586,7 @@
     tbuf = new Float32Array(FFT);
     spec = new Float32Array(analyser.frequencyBinCount);
     src.connect(analyser);
-    running = true;
+    running = true; active = false;
     btn.textContent = 'Stop';
     btn.classList.add('stop');
     idle();
@@ -409,20 +612,24 @@
   $('semiUp').addEventListener('click', () => setTarget(targetMidi + 1));
   $('octDown').addEventListener('click', () => setTarget(targetMidi - 12));
   $('octUp').addEventListener('click', () => setTarget(targetMidi + 12));
+  styleEl.addEventListener('change', () => { style = styleEl.value; persistSettings(); refreshAll(); });
+  a4El.addEventListener('change', refreshAll);
   $('clear').addEventListener('click', () => {
     if (!confirm('Clear all saved measurements?')) return;
     saved = {}; for (const k in acc) delete acc[k];
-    persist(); drawChart();
+    persist(); refreshAll();
   });
   document.addEventListener('keydown', e => {
-    if (mode !== 'target' || e.target.tagName === 'INPUT') return;
+    if (mode !== 'target' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.key === 'ArrowLeft') setTarget(targetMidi - 1);
     if (e.key === 'ArrowRight') setTarget(targetMidi + 1);
   });
-  window.addEventListener('resize', drawChart);
+  window.addEventListener('resize', () => { drawBChart(); drawStretchChart(); });
 
+  styleEl.value = STYLES[style] ? style : 'medium';
+  if (!STYLES[style]) style = 'medium';
+  refreshAll();
   setTarget(69);
-  drawChart();
 })();
 </script>
 </body>
