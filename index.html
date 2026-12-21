@@ -58,7 +58,7 @@
 </head>
 <body>
   <h1>PIANO TUNER</h1>
-  <div class="ver">version 3 · stretch tuning</div>
+  <div class="ver">version 3.1 · stretch tuning</div>
 
   <div class="card">
     <div class="seg">
@@ -116,6 +116,7 @@
   <div class="card">
     <h2>INHARMONICITY (live)</h2>
     <div id="inh">Play a sustained note to measure it.</div>
+    <button id="freeze" class="link">Freeze reading</button>
     <div class="small">Piano strings are stiff, so their overtones run sharp. The B value says how much. Readings are only saved after the note settles, and notes whose readings disagree are flagged and ignored.</div>
   </div>
 
@@ -123,7 +124,9 @@
     <h2>YOUR PIANO'S MEASUREMENTS</h2>
     <canvas id="chart"></canvas>
     <div id="saved" class="small">No notes measured yet.</div>
+    <table id="savedTable"></table>
     <div class="small">Green dots are stable. Orange rings are unstable and ignored. Play notes every few keys, one string at a time if you can. It stays saved in this browser.</div>
+    <button id="copy" class="link">Copy results as text</button>
     <button id="clear" class="link">Clear measurements</button>
   </div>
 
@@ -144,6 +147,7 @@
   const recent = [];
   let lastGoodTime = 0;
   let active = false, onsetT = 0, peakRms = 0, lastRms = 0;
+  let frozen = false;
 
   const FFT = 32768;
   const YIN_N = 8192;
@@ -445,6 +449,21 @@
     savedEl.textContent = keys.length
       ? 'Stable: ' + (good.map(noteText).join(', ') || 'none') + (bad.length ? ' · Unstable (ignored): ' + bad.map(noteText).join(', ') : '')
       : 'No notes measured yet.';
+    let html = '';
+    if (keys.length) {
+      html = '<tr><th>Note</th><th>B</th><th>Status</th><th>Reads</th></tr>';
+      savedRows().forEach(r => {
+        html += '<tr><td>' + r.note + '</td><td>' + r.B + '</td><td' + (r.state === 'unstable' ? ' style="color:var(--warn)"' : '') + '>' + r.state + '</td><td>' + r.count + '</td></tr>';
+      });
+    }
+    $('savedTable').innerHTML = html;
+  }
+
+  function savedRows() {
+    return Object.keys(saved).map(Number).sort((a, b) => a - b).map(m => {
+      const s = saved[m];
+      return { note: noteText(m), B: s.B.toExponential(2), state: s.unstable ? 'unstable' : s.low ? 'stable (treble)' : 'stable', count: s.count };
+    });
   }
 
   function drawStretchChart() {
@@ -536,6 +555,7 @@
 
   // ---------- main loop ----------
   function tick() {
+    if (frozen) return;
     analyser.getFloatTimeDomainData(tbuf);
     const x = tbuf.subarray(FFT - YIN_N);
     let rms = 0;
@@ -586,7 +606,7 @@
     tbuf = new Float32Array(FFT);
     spec = new Float32Array(analyser.frequencyBinCount);
     src.connect(analyser);
-    running = true; active = false;
+    running = true; active = false; setFrozen(false);
     btn.textContent = 'Stop';
     btn.classList.add('stop');
     idle();
@@ -600,7 +620,7 @@
     ctx && ctx.close();
     btn.textContent = 'Start';
     btn.classList.remove('stop');
-    inhEl.textContent = 'Play a sustained note to measure it.';
+    // the last inharmonicity reading stays on screen after Stop so you can read it
     idle();
   }
 
@@ -618,6 +638,21 @@
     if (!confirm('Clear all saved measurements?')) return;
     saved = {}; for (const k in acc) delete acc[k];
     persist(); refreshAll();
+  });
+  function setFrozen(v) {
+    frozen = v;
+    $('freeze').textContent = v ? 'Unfreeze reading' : 'Freeze reading';
+  }
+  $('freeze').addEventListener('click', () => setFrozen(!frozen));
+  $('copy').addEventListener('click', async () => {
+    const lines = ['Live: ' + inhEl.innerText.replace(/\n/g, ' | '), 'Saved notes:'];
+    const rows = savedRows();
+    if (!rows.length) lines.push('  none');
+    rows.forEach(r => lines.push('  ' + r.note + '  B=' + r.B + '  ' + r.state + '  (' + r.count + ' reads)'));
+    lines.push('Stretch (' + style + '): A0 ' + fmtC(targets.cents[21]) + ', A4 ' + fmtC(targets.cents[69]) + ', C8 ' + fmtC(targets.cents[108]));
+    const text = lines.join('\n');
+    try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy results as text', 1500); }
+    catch (e) { window.prompt('Copy this text:', text); }
   });
   document.addEventListener('keydown', e => {
     if (mode !== 'target' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
