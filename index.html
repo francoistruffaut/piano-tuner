@@ -58,7 +58,7 @@
 </head>
 <body>
   <h1>PIANO TUNER</h1>
-  <div class="ver">version 3.1 · stretch tuning</div>
+  <div class="ver">version 3.2 · stretch tuning</div>
 
   <div class="card">
     <div class="seg">
@@ -386,7 +386,7 @@
     }
   }
 
-  function showInh(res, midi, recordOK) {
+  function showInh(res, midi, state) {
     if (!res) { inhEl.textContent = 'Play a sustained note to measure it.'; return; }
     if (!res.ok) {
       const why = {
@@ -401,7 +401,8 @@
     const med = list.length ? Math.pow(10, median(list)) : res.B;
     const s = saved[midi];
     let status;
-    if (!recordOK) status = 'waiting for the note to settle…';
+    if (state === 'settle') status = 'waiting for the note to settle…';
+    else if (state === 'fade') status = 'note has faded (' + list.length + '/8 readings) – strike it again, a bit firmer';
     else if (list.length < 8) status = 'recording… ' + list.length + '/8';
     else if (s && s.unstable) status = '<span style="color:var(--warn)">unstable – readings disagree, not used</span>';
     else status = '<span style="color:var(--ok)">stable · saved</span>';
@@ -576,10 +577,10 @@
         lastGoodTime = now;
         const p = median(recent);
         render(p);
-        const recordOK = now - onsetT > 350 && rms > 0.35 * peakRms && rms > 0.006;
+        const state = now - onsetT <= 300 ? 'settle' : rms < 0.12 * peakRms ? 'fade' : 'ok';
         const key = describe(p);
-        if (m.ok && recordOK) record(key, m);
-        showInh(m, key, recordOK);
+        if (m.ok && state === 'ok') record(key, m);
+        showInh(m, key, state);
         return;
       }
     }
