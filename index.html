@@ -58,7 +58,7 @@
 </head>
 <body>
   <h1>PIANO TUNER</h1>
-  <div class="ver">version 3.3 · stretch tuning</div>
+  <div class="ver">version 3.4 · stretch tuning</div>
 
   <div class="card">
     <div class="seg">
@@ -88,6 +88,7 @@
     </div>
     <div class="labels"><span>-50¢ flat</span><span>in tune</span><span>sharp +50¢</span></div>
     <div id="hint"></div>
+    <div id="avg" class="small"></div>
     <button id="toggle" class="primary">Start</button>
     <div class="row">
       <label for="a4">A4 reference (Hz)</label>
@@ -148,6 +149,19 @@
   let lastGoodTime = 0;
   let active = false, onsetT = 0, peakRms = 0, lastRms = 0;
   let frozen = false;
+  const avgEl = $('avg');
+  let lastShown = false, lastFreq = 0;      // keep the last reading on screen after the note dies
+  const noteCents = [];                     // cents readings for the note currently ringing
+
+  function setHeld(v) {
+    for (const el of [noteEl, centsEl, tgtEl, freqEl, hintEl, avgEl]) el.style.opacity = v ? '.55' : '1';
+    if (v && !freqEl.textContent.startsWith('last reading')) freqEl.textContent = 'last reading · ' + freqEl.textContent;
+  }
+  function showAvg() {
+    if (noteCents.length < 4) { avgEl.textContent = ''; return; }
+    const mean = noteCents.reduce((a, b) => a + b, 0) / noteCents.length;
+    avgEl.textContent = 'this note: average ' + fmtC(mean) + ' · swings ' + fmtC(Math.min(...noteCents)) + ' to ' + fmtC(Math.max(...noteCents));
+  }
 
   const FFT = 32768;
   const YIN_N = 8192;
@@ -503,7 +517,8 @@
   function refreshAll() {
     buildCurve(); buildTargets();
     drawBChart(); drawStretchChart(); renderStatusAndTable();
-    if (!running || performance.now() - lastGoodTime > 700) idle();
+    if (lastShown) { render(lastFreq); setHeld(!running || performance.now() - lastGoodTime > 700); }
+    else idle();
   }
 
   // ---------- display ----------
@@ -526,6 +541,8 @@
     centsEl.style.color = color;
     if (mode === 'target' && abs > 100) hintEl.textContent = 'Hearing ' + noteText(det) + ' – play ' + noteText(targetMidi);
     else hintEl.textContent = abs < 3 ? 'In tune' : cents > 0 ? 'Too sharp – loosen the string' : 'Too flat – tighten the string';
+    lastFreq = freq; lastShown = true; setHeld(false);
+    return cents;
   }
 
   function idle() {
@@ -536,6 +553,7 @@
     hintEl.textContent = '';
     needle.style.left = '50%';
     needle.style.background = 'var(--dim)';
+    avgEl.textContent = ''; noteCents.length = 0; lastShown = false; setHeld(false);
   }
 
   function setTarget(m) {
@@ -565,7 +583,7 @@
     const now = performance.now();
 
     if (rms > 0.004) {
-      if (!active || rms > lastRms * 1.8 + 0.003) { active = true; onsetT = now; peakRms = rms; }
+      if (!active || rms > lastRms * 1.8 + 0.003) { active = true; onsetT = now; peakRms = rms; noteCents.length = 0; avgEl.textContent = ''; }
       peakRms = Math.max(peakRms, rms);
       const r = yin(x, ctx.sampleRate);
       lastRms = rms;
@@ -576,7 +594,8 @@
         if (recent.length > 7) recent.shift();
         lastGoodTime = now;
         const p = median(recent);
-        render(p);
+        const cNow = render(p);
+        if (now - onsetT > 300) { noteCents.push(cNow); if (noteCents.length > 80) noteCents.shift(); showAvg(); }
         const state = now - onsetT <= 300 ? 'settle' : 'ok';
         const key = describe(p);
         if (m.ok && state === 'ok') record(key, m);
@@ -585,7 +604,7 @@
       }
     }
     lastRms = rms;
-    if (now - lastGoodTime > 700) { recent.length = 0; active = false; idle(); }
+    if (now - lastGoodTime > 700) { recent.length = 0; active = false; if (lastShown) setHeld(true); else idle(); }
   }
 
   async function start() {
@@ -621,8 +640,8 @@
     ctx && ctx.close();
     btn.textContent = 'Start';
     btn.classList.remove('stop');
-    // the last inharmonicity reading stays on screen after Stop so you can read it
-    idle();
+    // the last readings stay on screen after Stop so you can read them
+    if (lastShown) setHeld(true); else idle();
   }
 
   // ---------- wiring ----------
