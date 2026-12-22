@@ -58,7 +58,7 @@
 </head>
 <body>
   <h1>PIANO TUNER</h1>
-  <div class="ver">version 3.2 · stretch tuning</div>
+  <div class="ver">version 3.3 · stretch tuning</div>
 
   <div class="card">
     <div class="seg">
@@ -577,7 +577,7 @@
         lastGoodTime = now;
         const p = median(recent);
         render(p);
-        const state = now - onsetT <= 300 ? 'settle' : rms < 0.12 * peakRms ? 'fade' : 'ok';
+        const state = now - onsetT <= 300 ? 'settle' : 'ok';
         const key = describe(p);
         if (m.ok && state === 'ok') record(key, m);
         showInh(m, key, state);
